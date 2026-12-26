@@ -24,6 +24,13 @@ You need Python 3.10 or newer from [python.org](https://www.python.org/downloads
    .\.venv\Scripts\python.exe main.py
    ```
 
+**Using the Run button in VS Code?** It may use your main Python instead of `.venv`. If you see
+`No module named 'pygame'`, run this once and try again:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
 On macOS or Linux, use `.venv/bin/python` instead of `.\.venv\Scripts\python.exe`.
 
 ## Controls
