@@ -11,6 +11,8 @@ SCREEN_HEIGHT = 640
 FPS = 60
 TILE = 40  # size of one square of the level map
 
+LEVEL_COUNT = 5  # number of map files in the levels folder
+
 # Horizontal movement
 MOVE_SPEED = 260
 ACCELERATION = 2400  # how fast the player speeds up

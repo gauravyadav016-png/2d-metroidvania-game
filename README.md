@@ -1,7 +1,7 @@
 # 2D Metroidvania Game
 
-A small 2D platform game made with Python and `pygame-ce`. The player explores one level using
-movement, jumping, dash, wall jumping and healing. There are no enemies or combat, as stated in the
+A small 2D platform game made with Python and `pygame-ce`. The player goes through five levels
+using movement, jumping, dash, wall jumping and healing. There are no enemies or combat, as stated in the
 scope of the project report.
 
 ![Dashing between platforms](docs/screenshot.png)
@@ -42,10 +42,19 @@ On macOS or Linux, use `.venv/bin/python` instead of `.\.venv\Scripts\python.exe
 | Wall jump | Space, in the air while touching a wall |
 | Dash | Shift |
 | Heal | H (on the ground, when a heart is missing) |
-| Start / play again | Enter |
-| Restart / quit | R / Esc |
+| Start / next level / play again | Enter |
+| Restart level / quit | R / Esc |
 
-**Goal:** reach the blue portal at the right end of the level.
+**Goal:** reach the blue portal at the right end of each level. If all hearts are lost, the current
+level starts again.
+
+| Level | What it is about |
+|---|---|
+| 1 | Introduces every ability |
+| 2 | Spike pits, and platforms over a spike lake |
+| 3 | Towers and shafts for wall jumping |
+| 4 | Low tunnels where a jump is short, so the dash is needed |
+| 5 | Everything together |
 
 **Tips:** jump and then dash to cross the wide spike pit. To climb a tall wall, hold the direction
 key towards it and press Space each time you touch it.
@@ -62,7 +71,7 @@ game/
   level.py            Environment System
   renderer.py         drawing
   game.py             gameplay loop, joins everything together
-levels/level1.txt     the level map, can be edited in any text editor
+levels/               five level maps (level1.txt to level5.txt), editable in any text editor
 tests/test_game.py    automatic tests
 ```
 
@@ -83,7 +92,8 @@ Read keys -> Update player -> Apply physics -> Detect collisions -> Update game 
 | Wall jump | If a wall is touched in the air, push away from it and upwards. | `Player.jump`, `physics.find_wall` |
 | Healing | Stand still for 0.6 s to get one heart back, then wait for the cooldown. | `Player.heal` |
 | Collision | Bounding boxes: if the player overlaps a solid tile, move the player back to its edge. | `physics.move_horizontally`, `physics.move_vertically` |
-| Level | Each symbol in the text map becomes a 40 x 40 pixel tile. | `level.py` |
+| Levels | Reaching the portal loads the next map file. | `Game.start_level`, `Game.press_enter` |
+| Level map | Each symbol in the text map becomes a 40 x 40 pixel tile. | `level.py` |
 
 The current state of the player (IDLE, RUN, JUMP, FALL, DASH, HEAL) is shown at the top right of
 the screen, which is useful when demonstrating the mechanics.
@@ -110,14 +120,17 @@ The tests cover the test plan of the report:
 | TC08 | Healing works, and is refused at full health or in the air | Pass |
 | TC09 | Player lands and stays on a platform | Pass |
 | TC10 | Walls, ceilings and spikes are handled | Pass |
-| TC11 | A simple bot plays the level from start to goal | Pass |
-| TC12 | Dash and wall jump work together, and the level needs both | Pass |
+| TC11 | A simple bot plays all five levels from start to goal | Pass |
+| TC12 | Dash and wall jump work together, and level 1 needs both | Pass |
 
 ## Note on technology
 
 The report mentions C# and its code screenshots are from the Godot engine. This version implements
 the same mechanics and the same system design in Python with `pygame-ce`.
 
+The report describes one level. This version has five, which was listed there as a future
+enhancement (section 8.6.1).
+
 ## Possible improvements
 
-More levels, enemies, combat, boss battles, sound and a save system (section 8.6 of the report).
+Enemies, combat, boss battles, sound and a save system (section 8.6 of the report).

@@ -13,7 +13,7 @@ import pygame
 
 from game.settings import TILE
 
-LEVEL_FILE = Path(__file__).parent.parent / "levels" / "level1.txt"
+LEVELS_FOLDER = Path(__file__).parent.parent / "levels"
 
 
 class Level:
@@ -44,5 +44,5 @@ class Level:
                     self.goal = tile
 
 
-def load_level(path=LEVEL_FILE):
-    return Level(Path(path).read_text().split())
+def load_level(number):
+    return Level((LEVELS_FOLDER / f"level{number}.txt").read_text().split())

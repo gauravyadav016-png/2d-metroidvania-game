@@ -6,18 +6,30 @@ from game.controls import read_controls
 from game.level import load_level
 from game.player import Player
 from game.renderer import Renderer
-from game.settings import FPS, SCREEN_HEIGHT, SCREEN_WIDTH, TITLE
+from game.settings import FPS, LEVEL_COUNT, SCREEN_HEIGHT, SCREEN_WIDTH, TITLE
 
 
 class Game:
     def __init__(self):
-        self.screen_name = "start"  # "start", "playing" or "won"
-        self.restart()
+        self.screen_name = "start"  # "start", "playing", "level complete" or "won"
+        self.coins_saved = 0        # coins from the levels already completed
+        self.start_level(1)
 
-    def restart(self):
-        self.level = load_level()
+    def start_level(self, number):
+        """Load a level. Also used to restart the current one."""
+        self.level_number = number
+        self.level = load_level(number)
         self.player = Player(self.level.start)
-        self.coins_collected = 0
+        self.coins_collected = self.coins_saved
+
+    def press_enter(self):
+        """Continue from a message screen: start the game or go to the next level."""
+        if self.screen_name == "level complete":
+            self.start_level(self.level_number + 1)
+        elif self.screen_name in ("start", "won"):
+            self.coins_saved = 0
+            self.start_level(1)
+        self.screen_name = "playing"
 
     def update(self, controls, dt):
         """Update the game state for one frame."""
@@ -28,7 +40,7 @@ class Game:
         if player.body.collidelist(level.spikes) != -1:
             player.take_damage()
             if player.health == 0:
-                self.restart()
+                self.start_level(self.level_number)
                 return
 
         # Coins
@@ -39,14 +51,15 @@ class Game:
 
         # Goal
         if player.body.colliderect(level.goal):
-            self.screen_name = "won"
+            self.coins_saved = self.coins_collected
+            self.screen_name = "won" if self.level_number == LEVEL_COUNT else "level complete"
 
     def run(self):
         """Gameplay loop: read input -> update -> draw -> repeat."""
         pygame.init()
         pygame.display.set_caption(TITLE)
         window = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-        renderer = Renderer(window, self.level)
+        renderer = Renderer(window)
         clock = pygame.time.Clock()
 
         while True:
@@ -63,11 +76,10 @@ class Game:
                     if event.key == pygame.K_ESCAPE:
                         pygame.quit()
                         return
-                    if event.key == pygame.K_r or (
-                        event.key == pygame.K_RETURN and self.screen_name != "playing"
-                    ):
-                        self.restart()
-                        self.screen_name = "playing"
+                    if event.key == pygame.K_RETURN:
+                        self.press_enter()
+                    elif event.key == pygame.K_r and self.screen_name == "playing":
+                        self.start_level(self.level_number)
 
             if self.screen_name == "playing":
                 self.update(read_controls(events, pygame.key.get_pressed()), dt)

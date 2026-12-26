@@ -4,8 +4,8 @@ import pygame
 
 from game.settings import (
     BACKGROUND, CLOTHES, CRATE, CRATE_DARK, DASH_TRAIL, GOLD, GOLD_DARK, GRASS,
-    GROUND, HAIR, HEAL_GLOW, HEART, HEART_EMPTY, MAX_HEALTH, OUTLINE, PORTAL,
-    SCREEN_HEIGHT, SCREEN_WIDTH, SKIN, SPIKE, STUD, TILE, TITLE, WHITE,
+    GROUND, HAIR, HEAL_GLOW, HEART, HEART_EMPTY, LEVEL_COUNT, MAX_HEALTH, OUTLINE,
+    PORTAL, SCREEN_HEIGHT, SCREEN_WIDTH, SKIN, SPIKE, STUD, TILE, TITLE, WHITE,
 )
 
 HELP_LINES = [
@@ -13,20 +13,25 @@ HELP_LINES = [
     "Space  -  Jump  (in the air next to a wall: Wall Jump)",
     "Shift  -  Dash",
     "H  -  Heal  (on the ground, when a heart is missing)",
-    "R  -  Restart        Esc  -  Quit",
+    "R  -  Restart level        Esc  -  Quit",
 ]
 
 
 class Renderer:
-    def __init__(self, window, level):
+    def __init__(self, window):
         self.window = window
         self.font = pygame.font.Font(None, 28)
         self.big_font = pygame.font.Font(None, 72)
-        # The ground never changes, so it is drawn once and reused every frame
-        self.background = self.draw_level(level)
+        self.level = None
+        self.background = None
 
     def draw(self, game):
         player, level = game.player, game.level
+
+        # The ground never changes, so it is drawn once per level and then reused
+        if level is not self.level:
+            self.level = level
+            self.background = self.draw_level(level)
 
         # The camera follows the player but never shows anything outside the level
         camera = player.body.centerx - SCREEN_WIDTH / 2
@@ -39,11 +44,14 @@ class Renderer:
         self.draw_player(player, camera)
         self.draw_hud(game)
 
+        coins = f"Coins collected: {game.coins_collected}"
         if game.screen_name == "start":
             self.draw_message(TITLE, HELP_LINES + ["", "Press ENTER to start"])
+        elif game.screen_name == "level complete":
+            title = f"Level {game.level_number} Complete!"
+            self.draw_message(title, [coins, "", "Press ENTER for the next level"])
         elif game.screen_name == "won":
-            coins = f"Coins collected: {game.coins_collected}"
-            self.draw_message("Level Complete!", [coins, "", "Press ENTER to play again"])
+            self.draw_message("You Finished the Game!", [coins, "", "Press ENTER to play again"])
 
     # ---------- Environment ----------
 
@@ -137,6 +145,9 @@ class Renderer:
             self.draw_heart(24 + i * 32, 22, HEART if i < player.health else HEART_EMPTY)
         self.draw_coin(pygame.Rect(14, 42, 22, 22))
         self.window.blit(self.font.render(str(game.coins_collected), True, WHITE), (44, 45))
+
+        level = self.font.render(f"Level {game.level_number} / {LEVEL_COUNT}", True, WHITE)
+        self.window.blit(level, level.get_rect(midtop=(SCREEN_WIDTH // 2, 12)))
 
         dash = "ready" if player.dash_cooldown == 0 else "wait"
         text = self.font.render(f"State: {player.state}     Dash: {dash}", True, WHITE)

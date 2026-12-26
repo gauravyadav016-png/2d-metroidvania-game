@@ -12,7 +12,7 @@ from game.controls import Controls, read_controls
 from game.game import Game
 from game.level import Level, load_level
 from game.player import Player
-from game.settings import GRAVITY, JUMP_SPEED, MAX_HEALTH, MOVE_SPEED, TILE
+from game.settings import GRAVITY, JUMP_SPEED, LEVEL_COUNT, MAX_HEALTH, MOVE_SPEED, TILE
 
 DT = 1 / 60
 
@@ -149,11 +149,13 @@ class MechanicsTests(unittest.TestCase):
 
 
 class LevelTests(unittest.TestCase):
-    def test_level_map_is_valid(self):
-        level = load_level()
-        self.assertEqual({len(row) for row in level.rows}, {len(level.rows[0])})
-        self.assertIsNotNone(level.start)
-        self.assertIsNotNone(level.goal)
+    def test_level_maps_are_valid(self):
+        for number in range(1, LEVEL_COUNT + 1):
+            with self.subTest(level=number):
+                level = load_level(number)
+                self.assertEqual({len(row) for row in level.rows}, {len(level.rows[0])})
+                self.assertIsNotNone(level.start)
+                self.assertIsNotNone(level.goal)
 
     def test_tc10_spikes_hurt_once_then_restart_at_zero(self):
         game = Game()
@@ -171,49 +173,82 @@ class LevelTests(unittest.TestCase):
         self.assertEqual(game.player.health, MAX_HEALTH)
         self.assertEqual(game.player.body.midbottom, game.level.start)
 
-    def play_level(self, use_dash=True, use_wall_jump=True):
+    def play_level(self, number, use_dash=True, use_wall_jump=True):
         """A simple bot walks right and uses abilities when it needs them."""
         game = Game()
+        game.start_level(number)
         game.screen_name = "playing"
         dashes = wall_jumps = 0
 
         for _ in range(60 * 60):  # at most 60 seconds of game time
-            player = game.player
-            ahead = player.body.move(20, 0)
-            below = player.body.move(10, 0)
-            below.height += TILE
-            danger = below.collidelist(game.level.spikes) != -1
-            blocked = ahead.collidelist(game.level.solids) != -1
+            player, level = game.player, game.level
+            body = player.body
+
+            # What is in front of the player, and what is under the front foot?
+            blocked = body.move(20, 0).collidelist(level.solids) != -1
+            foot = pygame.Rect(body.right, body.bottom, 10, level.height)
+            ground = min(level.solids[i].top for i in foot.collidelistall(level.solids))
+            over_spikes = any(level.spikes[i].top < ground for i in foot.collidelistall(level.spikes))
+            at_edge = ground > body.bottom + 5
+            # A wall that hangs from the ceiling cannot be climbed over: drop and walk below it
+            hanging_wall = pygame.Rect(body.right, TILE, 5, 5).collidelist(level.solids) != -1
 
             controls = Controls(move=1)
             if player.on_ground:
-                controls.jump = danger or blocked
-            elif player.wall == 1 and player.speed_y > -100 and use_wall_jump:
+                controls.jump = blocked or at_edge
+            elif player.wall == 1 and player.speed_y > -100 and use_wall_jump and not hanging_wall:
                 controls.jump = True
                 wall_jumps += 1
-            elif danger and player.speed_y > 0 and player.dash_cooldown == 0 and use_dash:
+            elif over_spikes and player.speed_y > 500 and player.dash_cooldown == 0 and use_dash:
                 controls.dash = True
                 dashes += 1
 
             game.update(controls, DT)
-            if game.screen_name == "won":
+            if game.screen_name != "playing":
                 break
         return game, dashes, wall_jumps
 
-    def test_tc11_and_tc12_level_can_be_completed(self):
-        game, dashes, wall_jumps = self.play_level()
-        self.assertEqual(game.screen_name, "won")
-        self.assertGreater(dashes, 0)
-        self.assertGreater(wall_jumps, 0)
-        self.assertEqual(game.player.health, MAX_HEALTH)
+    def test_tc11_and_tc12_every_level_can_be_completed(self):
+        for number in range(1, LEVEL_COUNT + 1):
+            with self.subTest(level=number):
+                game, dashes, wall_jumps = self.play_level(number)
+                expected = "won" if number == LEVEL_COUNT else "level complete"
+                self.assertEqual(game.screen_name, expected)
+                self.assertEqual(game.player.health, MAX_HEALTH)
+                self.assertGreater(dashes + wall_jumps, 0)
 
     def test_tc12_wide_gap_needs_the_dash(self):
-        game, _, _ = self.play_level(use_dash=False)
+        game, _, _ = self.play_level(1, use_dash=False)
         self.assertLess(game.player.health, MAX_HEALTH)
 
     def test_tc12_walls_need_the_wall_jump(self):
-        game, _, _ = self.play_level(use_wall_jump=False)
+        game, _, _ = self.play_level(1, use_wall_jump=False)
         self.assertEqual(game.screen_name, "playing")
+
+    def test_levels_follow_each_other_and_coins_are_kept(self):
+        game = Game()
+        game.press_enter()
+        for number in range(1, LEVEL_COUNT + 1):
+            self.assertEqual(game.level_number, number)
+            game.coins_collected += 1
+            game.player.body.center = game.level.goal.center
+            game.update(Controls(), DT)
+            self.assertNotEqual(game.screen_name, "playing")
+            if number < LEVEL_COUNT:
+                game.press_enter()
+        self.assertEqual(game.screen_name, "won")
+        self.assertEqual(game.coins_collected, LEVEL_COUNT)
+
+        game.press_enter()  # play again
+        self.assertEqual((game.level_number, game.coins_collected), (1, 0))
+
+    def test_restarting_a_level_removes_only_its_own_coins(self):
+        game = Game()
+        game.coins_saved = 5
+        game.start_level(3)
+        game.coins_collected += 2
+        game.start_level(3)
+        self.assertEqual((game.level_number, game.coins_collected), (3, 5))
 
 
 class InputTests(unittest.TestCase):
